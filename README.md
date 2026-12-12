@@ -1,52 +1,98 @@
-# Sistem Kasir Digital Kafe (Web POS PWA)
+# Kasir Kafe POS
 
-Aplikasi Point-of-Sale berbasis web (Progressive Web App) untuk kafe skala kecil dengan tablet Android kasir (tanpa printer struk) serta dasbor keuangan dan analisis penjualan untuk Owner.
+Aplikasi Point-of-Sale berbasis web (PWA) untuk kafe skala kecil. Kasir memakai tablet Android tanpa printer struk, sedangkan Owner mendapat dasbor keuangan dan analisis penjualan.
 
-## 1. Pengaturan Awal (Supabase & Environment)
+## Fitur
+
+- **Login PIN cepat**: tablet dipasangkan oleh Owner, kasir masuk dengan PIN 4-6 digit.
+- **Transaksi**: varian standar terpilih otomatis, pembayaran tunai atau QRIS (foto bukti transfer dari kamera tablet).
+- **Antrean seduhan**: pesanan lunas masuk antrean barista sampai ditandai selesai.
+- **Shift & kas keluar**: buka/tutup shift dengan modal laci, pencatatan kas keluar, dan selisih kas otomatis.
+- **Void**: pembatalan transaksi dengan alasan wajib dan jejak audit.
+- **Admin**: kelola kategori, menu, grup varian, dan staf.
+- **Owner**: dasbor, analisis penjualan, riwayat transaksi dan shift, ekspor CSV, serta audit bukti QRIS.
+
+## Tech Stack
+
+| Bagian | Teknologi |
+|--------|-----------|
+| Frontend & API | Next.js 15 (App Router), React 19, Tailwind CSS 4 |
+| Backend | Supabase (Postgres, Auth, Storage, RLS, RPC) |
+| Validasi | Zod |
+| Pengujian | Vitest |
+
+Alasan pemilihan stack: [ADR-001](docs/decisions/0001-nextjs-supabase-pwa.md).
+
+## Memulai
+
+Prasyarat: Node.js 20+ dan proyek Supabase.
+
 1. Instal dependensi:
    ```bash
    npm install
    ```
-2. Salin `.env.example` menjadi `.env.local` dan lengkapi nilainya dari **Supabase Dashboard -> Project Settings -> API**:
-   - `NEXT_PUBLIC_SUPABASE_URL`
-   - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-   - `SUPABASE_SERVICE_ROLE_KEY`
-   - `PIN_AUTH_SECRET` (buat string acak minimal 32 karakter)
-   - `NEXT_PUBLIC_CAFE_NAME` (nama kafe Anda)
-3. Jalankan skrip SQL berikut secara berurutan di **Supabase SQL Editor**:
+2. Salin `.env.example` menjadi `.env.local`, lalu isi nilainya (kunci API ada di **Supabase Dashboard → Project Settings → API**):
+
+   | Variabel | Keterangan |
+   |----------|------------|
+   | `NEXT_PUBLIC_SUPABASE_URL` | URL proyek Supabase |
+   | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Kunci anon |
+   | `SUPABASE_SERVICE_ROLE_KEY` | Kunci service role (hanya server, jangan dibagikan) |
+   | `PIN_AUTH_SECRET` | String acak minimal 32 karakter untuk sesi PIN |
+   | `NEXT_PUBLIC_CAFE_NAME` | Nama kafe di header POS dan manifest PWA |
+
+3. Jalankan SQL berikut berurutan di **Supabase SQL Editor**:
    1. `supabase/migrations/0001_initial_schema.sql`
    2. `supabase/migrations/0002_rls_and_storage.sql`
    3. `supabase/migrations/0003_rpcs.sql`
    4. `supabase/migrations/0004_api_grants.sql`
    5. `supabase/migrations/0005_perf_rpcs.sql`
-   6. `supabase/seed.sql` (opsional, berisi kategori awal, grup varian, dan contoh menu dasar)
-4. Buat akun **Owner pertama**:
-   - Tambahkan user di **Supabase Authentication -> Users** (email dan kata sandi).
-   - Salin `User UID` lalu jalankan di SQL Editor:
-     ```sql
-     INSERT INTO public.profiles (id, auth_email, full_name, role, is_active)
-     VALUES ('<USER_UID>', '<EMAIL_OWNER>', 'Nama Owner', 'owner', true);
-     ```
+   6. `supabase/seed.sql` (opsional: kategori, grup varian, dan contoh menu)
+4. Buat akun **Owner pertama**: tambahkan user di **Authentication → Users**, salin `User UID`, lalu jalankan:
+   ```sql
+   INSERT INTO public.profiles (id, auth_email, full_name, role, is_active)
+   VALUES ('<USER_UID>', '<EMAIL_OWNER>', 'Nama Owner', 'owner', true);
+   ```
+5. Jalankan server pengembangan:
+   ```bash
+   npm run dev
+   ```
 
-## 2. Aktivasi Tablet Android Kasir (PWA)
-1. Buka URL aplikasi di browser **Google Chrome** pada tablet Android kafe.
-2. Login di `/login` menggunakan akun **Owner**.
-3. Buka menu **Pengaturan** (`/owner/settings`), isi label perangkat (misal `Tablet Kasir Utama`), lalu klik **Aktifkan Perangkat Ini**.
-4. Keluar dari akun Owner (atau langsung buka `/pos/pin`).
-5. Di Chrome tablet, tekan menu tiga titik -> **Tambahkan ke Layar Utama (Add to Home Screen)** agar berjalan layar penuh seperti aplikasi native.
-6. Tambahkan akun **Kasir** beserta PIN 4 sampai 6 digit di menu **Staf & PIN** (`/admin/staff`).
+## Perintah
 
-## 3. Panduan Singkat Barista (15 Menit)
-1. **Masuk Shift:** Buka aplikasi dari ikon Layar Utama -> ketuk nama sendiri -> masukkan PIN -> masukkan uang modal awal laci -> tekan **Buka Shift Sekarang**.
-2. **Transaksi Cepat:** Ketuk menu (varian standar sudah terpilih otomatis) -> tekan **Bayar** -> pilih **Tunai** atau **QRIS** (ambil foto bukti transfer lewat kamera tablet).
-3. **Antrean Seduhan:** Pesanan lunas masuk ke tab **Antrean Seduhan**; ketuk **Selesai Diseduh** setelah minuman diserahkan.
-4. **Kas Keluar & Void:** Catat pembelian es/susu dari laci lewat tombol **Kas Keluar**. Bila salah input pesanan, batalkan lewat **Riwayat Shift -> Void** dengan mengisi alasan.
-5. **Tutup Shift:** Saat pergantian shift atau tutup kafe, tekan **Tutup Shift**, hitung uang tunai fisik di laci, lalu sistem otomatis mencocokkan selisih dan mengembalikan layar ke halaman PIN.
+| Perintah | Fungsi |
+|----------|--------|
+| `npm run dev` | Server pengembangan |
+| `npm run build` | Build produksi |
+| `npm start` | Jalankan hasil build |
+| `npm run typecheck` | Pemeriksaan tipe TypeScript |
+| `npm run lint` | ESLint |
+| `npm test` | Tes Vitest |
 
-## 4. Perintah Pengembangan & Pengujian
-```bash
-npm run typecheck
-npm run lint
-npm test
-npm run build
+## Aktivasi Tablet Kasir
+
+1. Buka URL aplikasi di **Google Chrome** pada tablet.
+2. Login di `/login` sebagai Owner.
+3. Buka `/owner/settings`, isi label perangkat (misalnya `Tablet Kasir Utama`), lalu klik **Aktifkan Perangkat Ini**.
+4. Keluar dari akun Owner atau langsung buka `/pos/pin`.
+5. Di Chrome, pilih menu tiga titik → **Tambahkan ke Layar Utama** agar berjalan layar penuh.
+6. Tambahkan kasir beserta PIN di `/admin/staff`.
+
+## Panduan Singkat Kasir
+
+1. **Masuk shift**: ketuk nama, masukkan PIN, isi modal awal laci, tekan **Buka Shift Sekarang**.
+2. **Transaksi**: ketuk menu → **Bayar** → pilih **Tunai** atau **QRIS** (foto bukti transfer).
+3. **Antrean seduhan**: ketuk **Selesai Diseduh** setelah minuman diserahkan.
+4. **Kas keluar & void**: catat pengeluaran laci lewat **Kas Keluar**; batalkan pesanan salah lewat **Riwayat Shift → Void** dengan alasan.
+5. **Tutup shift**: tekan **Tutup Shift**, hitung uang fisik, dan sistem mencocokkan selisih.
+
+## Struktur Proyek
+
+```
+src/
+  app/          Halaman dan API route (admin, owner, pos, api)
+  components/   Komponen UI (admin, owner, pos, shell)
+  lib/          Auth, Supabase client, validasi, kalkulasi, format
+supabase/       Migrasi SQL dan seed
+docs/decisions/ Architecture Decision Records
 ```
